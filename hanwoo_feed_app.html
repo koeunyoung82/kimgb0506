@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>횡성 한우 사료배합 계산기</title>
+<style>
+  :root {
+    --green: #2D6A4F;
+    --green-light: #40916C;
+    --green-pale: #D8F3DC;
+    --green-mid: #B7E4C7;
+    --amber: #C67C2B;
+    --amber-pale: #FFF3E0;
+    --red-pale: #FFEBEE;
+    --red: #C62828;
+    --bg: #F5F5F0;
+    --card: #FFFFFF;
+    --text: #1A1A1A;
+    --text2: #555;
+    --text3: #888;
+    --border: #E0E0D8;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+
+  /* Header */
+  .app-header { background: var(--green); color: #fff; padding: 52px 20px 18px; position: sticky; top: 0; z-index: 100; }
+  .app-header h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+  .app-header p { font-size: 12px; opacity: 0.75; margin-top: 2px; }
+
+  /* Bottom Nav */
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 100; padding-bottom: env(safe-area-inset-bottom); }
+  .nav-btn { flex: 1; padding: 10px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; border: none; background: transparent; cursor: pointer; color: var(--text3); font-size: 10px; font-family: inherit; }
+  .nav-btn .nav-ico { font-size: 20px; }
+  .nav-btn.active { color: var(--green); }
+  .nav-btn.active .nav-ico { filter: none; }
+
+  /* Pages */
+  .page { display: none; padding: 16px; animation: fadeIn 0.15s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Section */
+  .section { margin-bottom: 20px; }
+  .section-label { font-size: 12px; font-weight: 700; color: var(--green); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px; padding-left: 2px; }
+
+  /* Card */
+  .card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 10px; }
+
+  /* Stage Tabs */
+  .stage-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px; }
+  .stage-tab { padding: 9px 4px; font-size: 12px; font-weight: 600; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--text2); cursor: pointer; text-align: center; font-family: inherit; transition: all 0.15s; }
+  .stage-tab.active { border-color: var(--green); background: var(--green-pale); color: var(--green); }
+
+  /* Input Row */
+  .input-row { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .input-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .input-row:first-child { padding-top: 0; }
+  .input-label { flex: 1; font-size: 14px; color: var(--text2); }
+  .input-wrap { display: flex; align-items: center; gap: 5px; }
+  .input-wrap input { width: 68px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 15px; text-align: center; font-family: inherit; background: var(--bg); color: var(--text); }
+  .input-wrap input:focus { outline: none; border-color: var(--green); background: #fff; }
+  .unit-text { font-size: 12px; color: var(--text3); min-width: 28px; }
+
+  /* Ratio badge */
+  .ratio-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .ratio-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+  .ratio-ok { background: var(--green-pale); color: var(--green); }
+  .ratio-bad { background: var(--amber-pale); color: var(--amber); }
+
+  /* Feed ratio item */
+  .feed-item { background: var(--card); border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 10px 12px; margin-bottom: 6px; }
+  .feed-item-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .feed-item-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--text); }
+  .feed-item-bot { display: flex; align-items: center; gap: 10px; }
+  .feed-item-bot .input-wrap input { width: 58px; height: 32px; font-size: 13px; }
+  .del-btn { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--text3); font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  /* Result metrics */
+  .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .metric-card { background: var(--card); border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 12px 14px; }
+  .metric-card.accent { background: var(--green); border-color: var(--green); }
+  .metric-lbl { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .metric-card.accent .metric-lbl { color: rgba(255,255,255,0.75); }
+  .metric-val { font-size: 20px; font-weight: 700; color: var(--text); }
+  .metric-card.accent .metric-val { color: #fff; }
+  .metric-unit { font-size: 11px; color: var(--text3); margin-top: 1px; }
+  .metric-card.accent .metric-unit { color: rgba(255,255,255,0.6); }
+
+  /* Breakdown */
+  .breakdown-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-name { font-size: 13px; color: var(--text2); }
+  .breakdown-val { font-size: 13px; font-weight: 600; color: var(--text); text-align: right; }
+  .breakdown-val span { font-size: 11px; font-weight: 400; color: var(--text3); display: block; }
+
+  /* Total bar */
+  .total-bar { background: var(--green-pale); border: 1px solid var(--green-mid); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .total-bar-lbl { font-size: 13px; font-weight: 600; color: var(--green); }
+  .total-bar-val { font-size: 18px; font-weight: 700; color: var(--green); }
+
+  /* All-stage grid */
+  .stage-summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .ss-card { background: var(--card); border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 10px 8px; text-align: center; }
+  .ss-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .ss-val { font-size: 16px; font-weight: 700; color: var(--text); }
+  .ss-sub { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* Feed manage */
+  .manage-item { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 6px; }
+  .manage-name { flex: 1; font-size: 14px; font-weight: 600; }
+  .manage-item .input-wrap input { width: 52px; height: 32px; font-size: 12px; }
+
+  .add-form { display: flex; flex-direction: column; gap: 8px; }
+  .add-form input { height: 40px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; padding: 0 12px; background: var(--bg); font-family: inherit; color: var(--text); }
+  .add-form input:focus { outline: none; border-color: var(--green); background: #fff; }
+  .add-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-primary { width: 100%; height: 44px; background: var(--green); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .btn-primary:active { background: var(--green-light); }
+
+  /* Preset chips */
+  .preset-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .preset-chip { font-size: 12px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); color: var(--text2); cursor: pointer; font-family: inherit; }
+  .preset-chip:active { background: var(--green-pale); border-color: var(--green); color: var(--green); }
+
+  /* Export */
+  .export-preview { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 16px; margin-bottom: 14px; }
+  .export-date { font-size: 12px; color: var(--text3); margin-bottom: 10px; }
+  .export-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .export-btn { height: 50px; border-radius: var(--radius-sm); border: none; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .export-btn.excel { background: #1B5E20; color: #fff; }
+  .export-btn.share { background: #FEE500; color: #3A1D1D; }
+  .export-btn:active { opacity: 0.85; }
+  .share-hint { font-size: 11px; color: var(--text3); text-align: center; margin-top: 10px; line-height: 1.6; }
+  .warn-text { font-size: 12px; color: var(--amber); margin-top: 6px; }
+
+  /* Info page */
+  .info-block { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 16px; margin-bottom: 10px; }
+  .info-block h3 { font-size: 14px; font-weight: 700; color: var(--green); margin-bottom: 6px; }
+  .info-block p, .info-block li { font-size: 13px; color: var(--text2); line-height: 1.7; }
+  .info-block ul { padding-left: 16px; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>🐄 횡성 한우 사료배합 계산기</h1>
+  <p>성장 단계별 · 일일/월간 비용 자동 계산</p>
+</div>
+
+<!-- Pages -->
+<div id="page-calc" class="page active">
+  <div class="stage-tabs">
+    <button class="stage-tab active" onclick="setStage('calf')">송아지</button>
+    <button class="stage-tab" onclick="setStage('grow')">육성우</button>
+    <button class="stage-tab" onclick="setStage('fat')">비육우</button>
+    <button class="stage-tab" onclick="setStage('all')">전체</button>
+  </div>
+
+  <!-- Single stage -->
+  <div id="single-stage">
+    <div class="section">
+      <div class="section-label">기본 정보</div>
+      <div class="card">
+        <div class="input-row">
+          <span class="input-label">두수</span>
+          <div class="input-wrap">
+            <input type="number" id="count" value="20" min="1" oninput="calc()">
+            <span class="unit-text">마리</span>
+          </div>
+        </div>
+        <div class="input-row">
+          <span class="input-label">마리당 급여량</span>
+          <div class="input-wrap">
+            <input type="number" id="perHead" value="6" min="0.5" step="0.5" oninput="calc()">
+            <span class="unit-text">kg/일</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="ratio-header">
+        <div class="section-label" style="margin:0;">배합 비율</div>
+        <span id="ratio-badge" class="ratio-badge ratio-ok">합계 100%</span>
+      </div>
+      <div id="ratio-list"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">계산 결과</div>
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="metric-lbl">일일 총량</div>
+          <div class="metric-val" id="r-dkg">—</div>
+          <div class="metric-unit">kg/일</div>
+        </div>
+        <div class="metric-card accent">
+          <div class="metric-lbl">일일 비용</div>
+          <div class="metric-val" id="r-dcost">—</div>
+          <div class="metric-unit">원/일</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-lbl">월간 총량</div>
+          <div class="metric-val" id="r-mkg">—</div>
+          <div class="metric-unit">kg/월</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-lbl">월간 비용</div>
+          <div class="metric-val" id="r-mcost">—</div>
+          <div class="metric-unit">원/월</div>
+        </div>
+      </div>
+      <div class="card" style="padding: 10px 14px;">
+        <div id="feed-breakdown"></div>
+        <div class="total-bar"><span class="total-bar-lbl">마리당 일일 비용</span><span class="total-bar-val" id="r-per">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- All stage -->
+  <div id="all-stage" style="display:none;">
+    <div class="section">
+      <div class="section-label">단계별 두수 · 급여량</div>
+      <div class="card">
+        <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;">
+          <span style="font-size:12px;color:var(--text3);"></span>
+          <span style="font-size:11px;color:var(--text3);text-align:center;">두수(마리)</span>
+          <span style="font-size:11px;color:var(--text3);text-align:center;">급여량(kg)</span>
+          <span style="font-size:13px;font-weight:700;">송아지</span>
+          <input type="number" id="a-calf-n" value="10" min="0" oninput="calcAll()" style="height:36px;border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:center;background:var(--bg);">
+          <input type="number" id="a-calf-k" value="4" min="0" step="0.5" oninput="calcAll()" style="height:36px;border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:center;background:var(--bg);">
+          <span style="font-size:13px;font-weight:700;">육성우</span>
+          <input type="number" id="a-grow-n" value="15" min="0" oninput="calcAll()" style="height:36px;border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:center;background:var(--bg);">
+          <input type="number" id="a-grow-k" value="7" min="0" step="0.5" oninput="calcAll()" style="height:36px;border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:center;background:var(--bg);">
+          <span style="font-size:13px;font-weight:700;">비육우</span>
+          <input type="number" id="a-fat-n" value="20" min="0" oninput="calcAll()" style="height:36px;border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:center;background:var(--bg);">
+          <input type="number" id="a-fat-k" value="10" min="0" step="0.5" oninput="calcAll()" style="height:36px;border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:center;background:var(--bg);">
+        </div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-label">전체 결과</div>
+      <div class="stage-summary-grid" id="all-summary"></div>
+      <div class="card" style="padding:10px 14px;">
+        <div id="all-breakdown"></div>
+        <div class="total-bar"><span class="total-bar-lbl">전체 일일 총비용</span><span class="total-bar-val" id="all-total">—</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 사료관리 page -->
+<div id="page-feeds" class="page">
+  <div class="section">
+    <div class="section-label">사료 목록</div>
+    <div id="feed-manage-list"></div>
+  </div>
+  <div class="section">
+    <div class="section-label">새 사료 추가</div>
+    <div class="card">
+      <div class="add-form">
+        <input type="text" id="new-name" placeholder="사료명 (예: TMR, 건초, 미네랄)">
+        <div class="add-form-row">
+          <input type="number" id="new-ratio" placeholder="비율 %" min="0" max="100">
+          <input type="number" id="new-price" placeholder="단가 원/kg" min="0">
+        </div>
+        <button class="btn-primary" onclick="addFeed()">+ 추가하기</button>
+        <p class="warn-text" id="add-warn"></p>
+      </div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-label">빠른 추가</div>
+    <div class="preset-wrap" id="preset-btns"></div>
+  </div>
+</div>
+
+<!-- 내보내기 page -->
+<div id="page-export" class="page">
+  <div class="section">
+    <div class="section-label">계산 결과 내보내기</div>
+    <div class="export-preview">
+      <div class="export-date" id="exp-date"></div>
+      <div id="exp-content"></div>
+    </div>
+    <div class="export-actions">
+      <button class="export-btn excel" onclick="downloadCSV()">📊 엑셀 저장</button>
+      <button class="export-btn share" onclick="shareResult()">공유하기 📤</button>
+    </div>
+    <p class="share-hint">엑셀: CSV 파일로 저장됩니다<br>공유: 결과 텍스트를 복사해 카카오톡 등으로 전송</p>
+  </div>
+</div>
+
+<!-- 정보 page -->
+<div id="page-info" class="page">
+  <div class="info-block">
+    <h3>앱 소개</h3>
+    <p>횡성 한우 목장을 위한 사료배합 계산기입니다. 성장 단계별 급여량과 배합 비율을 입력하면 일일·월간 사료비를 자동으로 계산합니다.</p>
+  </div>
+  <div class="info-block">
+    <h3>사용 방법</h3>
+    <ul>
+      <li>성장 단계(송아지/육성우/비육우) 선택</li>
+      <li>두수와 마리당 급여량 입력</li>
+      <li>사료 배합 비율이 합계 100%가 되도록 조정</li>
+      <li>결과 화면에서 일일·월간 비용 확인</li>
+      <li>내보내기로 엑셀 저장 또는 공유</li>
+    </ul>
+  </div>
+  <div class="info-block">
+    <h3>단계별 권장 급여량 참고</h3>
+    <ul>
+      <li>송아지 (3~6개월): 3~5 kg/일</li>
+      <li>육성우 (6~15개월): 6~8 kg/일</li>
+      <li>비육우 (15개월 이상): 9~12 kg/일</li>
+    </ul>
+  </div>
+  <div class="info-block">
+    <h3>홈 화면에 추가하는 방법</h3>
+    <ul>
+      <li>iOS: 사파리 → 공유 버튼 → 홈 화면에 추가</li>
+      <li>Android: 크롬 → 메뉴 → 홈 화면에 추가</li>
+    </ul>
+    <p style="margin-top:6px;">홈 화면에 추가하면 앱처럼 사용 가능합니다.</p>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="setPage('calc',this)">
+    <span class="nav-ico">🧮</span>계산
+  </button>
+  <button class="nav-btn" onclick="setPage('feeds',this)">
+    <span class="nav-ico">🌾</span>사료관리
+  </button>
+  <button class="nav-btn" onclick="setPage('export',this)">
+    <span class="nav-ico">📤</span>내보내기
+  </button>
+  <button class="nav-btn" onclick="setPage('info',this)">
+    <span class="nav-ico">ℹ️</span>정보
+  </button>
+</nav>
+
+<script>
+const PRESETS = [
+  {name:'TMR',price:380},{name:'건초',price:150},{name:'미네랄',price:1200},
+  {name:'비타민',price:2000},{name:'당밀',price:300},{name:'면실박',price:500},
+  {name:'소금',price:100},{name:'맥피',price:250},{name:'옥피',price:200},
+];
+
+let feeds = [
+  {name:'배합사료', ratio:40, price:450},
+  {name:'볏짚',    ratio:25, price:80},
+  {name:'옥수수',  ratio:20, price:350},
+  {name:'대두박',  ratio:10, price:700},
+  {name:'미강',    ratio:5,  price:200},
+];
+
+let currentStage = 'calf';
+
+function fmt(n){ return Math.round(n).toLocaleString('ko-KR'); }
+
+function setPage(id, btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='feeds') renderManage();
+  if(id==='export') renderExport();
+}
+
+function setStage(s){
+  currentStage = s;
+  document.querySelectorAll('.stage-tab').forEach((el,i)=>{
+    el.classList.toggle('active', ['calf','grow','fat','all'][i]===s);
+  });
+  const defaults = {calf:6, grow:8, fat:10};
+  document.getElementById('single-stage').style.display = s==='all'?'none':'block';
+  document.getElementById('all-stage').style.display = s==='all'?'block':'none';
+  if(s!=='all'){
+    document.getElementById('perHead').value = defaults[s]||6;
+    calc();
+  } else {
+    calcAll();
+  }
+}
+
+function getRatioTotal(){ return feeds.reduce((s,f)=>s+f.ratio,0); }
+
+function renderRatioList(){
+  const el = document.getElementById('ratio-list');
+  el.innerHTML = feeds.map((f,i)=>`
+    <div class="feed-item">
+      <div class="feed-item-top">
+        <span class="feed-item-name">${f.name}</span>
+        <button class="del-btn" onclick="deleteFeed(${i})">×</button>
+      </div>
+      <div class="feed-item-bot">
+        <div class="input-wrap">
+          <input type="number" value="${f.ratio}" min="0" max="100"
+            oninput="feeds[${i}].ratio=+this.value;calc();" style="width:58px;height:32px;font-size:13px;">
+          <span class="unit-text">%</span>
+        </div>
+        <div class="input-wrap">
+          <input type="number" value="${f.price}" min="0"
+            oninput="feeds[${i}].price=+this.value;calc();" style="width:72px;height:32px;font-size:13px;">
+          <span class="unit-text">원/kg</span>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function calc(){
+  renderRatioList();
+  const count = +document.getElementById('count').value||0;
+  const perHead = +document.getElementById('perHead').value||0;
+  const totalKg = count * perHead;
+  const rt = getRatioTotal();
+  const badge = document.getElementById('ratio-badge');
+  badge.textContent = `합계 ${rt}%`;
+  badge.className = 'ratio-badge ' + (rt===100?'ratio-ok':'ratio-bad');
+  let dailyCost=0, bd='';
+  feeds.forEach(f=>{
+    const kg=totalKg*f.ratio/100;
+    const cost=kg*f.price;
+    dailyCost+=cost;
+    bd+=`<div class="breakdown-row">
+      <span class="breakdown-name">${f.name} (${f.ratio}%)</span>
+      <span class="breakdown-val">${kg.toFixed(1)}kg<span>${fmt(cost)}원</span></span>
+    </div>`;
+  });
+  document.getElementById('r-dkg').textContent = fmt(totalKg);
+  document.getElementById('r-dcost').textContent = fmt(dailyCost);
+  document.getElementById('r-mkg').textContent = fmt(totalKg*30);
+  document.getElementById('r-mcost').textContent = fmt(dailyCost*30);
+  document.getElementById('feed-breakdown').innerHTML = bd;
+  document.getElementById('r-per').textContent = count>0 ? fmt(dailyCost/count)+'원' : '—';
+}
+
+function calcAll(){
+  const stages=[
+    {label:'송아지', n:+document.getElementById('a-calf-n').value||0, k:+document.getElementById('a-calf-k').value||0},
+    {label:'육성우', n:+document.getElementById('a-grow-n').value||0, k:+document.getElementById('a-grow-k').value||0},
+    {label:'비육우',  n:+document.getElementById('a-fat-n').value||0,  k:+document.getElementById('a-fat-k').value||0},
+  ];
+  let grandTotal=0, summary='', bd='';
+  stages.forEach(s=>{
+    const totalKg=s.n*s.k;
+    let cost=0;
+    feeds.forEach(f=>{cost+=totalKg*f.ratio/100*f.price;});
+    grandTotal+=cost;
+    summary+=`<div class="ss-card"><div class="ss-label">${s.label}</div><div class="ss-val">${fmt(totalKg)}</div><div class="ss-sub">kg · ${fmt(cost)}원</div></div>`;
+    bd+=`<div class="breakdown-row" style="background:var(--green-pale);padding:6px 8px;border-radius:6px;margin-bottom:4px;">
+      <span class="breakdown-name" style="font-weight:700;color:var(--green);">${s.label} ${s.n}마리</span>
+      <span class="breakdown-val" style="color:var(--green);">${fmt(totalKg)}kg/일</span></div>`;
+    feeds.forEach(f=>{
+      const kg=totalKg*f.ratio/100;
+      bd+=`<div class="breakdown-row" style="padding-left:12px;">
+        <span class="breakdown-name">${f.name} ${f.ratio}%</span>
+        <span class="breakdown-val">${kg.toFixed(1)}kg<span>${fmt(kg*f.price)}원</span></span></div>`;
+    });
+  });
+  document.getElementById('all-summary').innerHTML=summary;
+  document.getElementById('all-breakdown').innerHTML=bd;
+  document.getElementById('all-total').textContent=fmt(grandTotal)+'원';
+}
+
+function deleteFeed(i){
+  feeds.splice(i,1);
+  calc();
+}
+
+function addFeed(){
+  const name=document.getElementById('new-name').value.trim();
+  const ratio=+document.getElementById('new-ratio').value;
+  const price=+document.getElementById('new-price').value;
+  const warn=document.getElementById('add-warn');
+  if(!name){warn.textContent='사료명을 입력하세요.';return;}
+  if(feeds.find(f=>f.name===name)){warn.textContent='이미 있는 사료입니다.';return;}
+  warn.textContent='';
+  feeds.push({name,ratio:ratio||0,price:price||0});
+  document.getElementById('new-name').value='';
+  document.getElementById('new-ratio').value='';
+  document.getElementById('new-price').value='';
+  renderManage();
+  calc();
+}
+
+function quickAdd(name,price){
+  if(feeds.find(f=>f.name===name)) return;
+  feeds.push({name,ratio:0,price});
+  renderManage();
+  calc();
+}
+
+function renderManage(){
+  document.getElementById('feed-manage-list').innerHTML=feeds.map((f,i)=>`
+    <div class="manage-item">
+      <span class="manage-name">${f.name}</span>
+      <div class="input-wrap">
+        <input type="number" value="${f.ratio}" min="0" max="100"
+          oninput="feeds[${i}].ratio=+this.value;" style="width:50px;height:32px;font-size:12px;">
+        <span class="unit-text">%</span>
+      </div>
+      <div class="input-wrap">
+        <input type="number" value="${f.price}" min="0"
+          oninput="feeds[${i}].price=+this.value;" style="width:66px;height:32px;font-size:12px;">
+        <span class="unit-text" style="font-size:11px;">원/kg</span>
+      </div>
+      <button class="del-btn" onclick="deleteFeed(${i});renderManage();">×</button>
+    </div>`).join('');
+  document.getElementById('preset-btns').innerHTML=
+    PRESETS.filter(p=>!feeds.find(f=>f.name===p.name))
+    .map(p=>`<button class="preset-chip" onclick="quickAdd('${p.name}',${p.price})">+ ${p.name}</button>`).join('');
+}
+
+function renderExport(){
+  const count=+document.getElementById('count').value||0;
+  const perHead=+document.getElementById('perHead').value||0;
+  const totalKg=count*perHead;
+  const stageMap={calf:'송아지',grow:'육성우',fat:'비육우',all:'전체합산'};
+  const date=new Date().toLocaleDateString('ko-KR');
+  document.getElementById('exp-date').textContent=`${date} · ${stageMap[currentStage]}`;
+  let dailyCost=0, html='';
+  html+=`<div class="breakdown-row"><span class="breakdown-name">두수</span><span class="breakdown-val">${count}마리</span></div>`;
+  html+=`<div class="breakdown-row"><span class="breakdown-name">마리당 급여량</span><span class="breakdown-val">${perHead}kg/일</span></div>`;
+  feeds.forEach(f=>{
+    const kg=totalKg*f.ratio/100, cost=kg*f.price;
+    dailyCost+=cost;
+    html+=`<div class="breakdown-row"><span class="breakdown-name">${f.name} (${f.ratio}%)</span><span class="breakdown-val">${kg.toFixed(1)}kg<span>${fmt(cost)}원</span></span></div>`;
+  });
+  html+=`<div class="total-bar"><span class="total-bar-lbl">일일 총비용</span><span class="total-bar-val">${fmt(dailyCost)}원</span></div>`;
+  document.getElementById('exp-content').innerHTML=html;
+}
+
+function downloadCSV(){
+  const count=+document.getElementById('count').value||0;
+  const perHead=+document.getElementById('perHead').value||0;
+  const totalKg=count*perHead;
+  const stageMap={calf:'송아지',grow:'육성우',fat:'비육우',all:'전체합산'};
+  const date=new Date().toLocaleDateString('ko-KR');
+  let csv='\uFEFF';
+  csv+=`횡성 한우 사료배합 계산기\r\n날짜,${date}\r\n단계,${stageMap[currentStage]}\r\n두수,${count}마리\r\n마리당 급여량,${perHead}kg/일\r\n\r\n`;
+  csv+=`사료명,비율(%),단가(원/kg),일일 필요량(kg),일일 비용(원),월간 비용(원)\r\n`;
+  let total=0;
+  feeds.forEach(f=>{
+    const kg=totalKg*f.ratio/100, cost=kg*f.price;
+    total+=cost;
+    csv+=`${f.name},${f.ratio},${f.price},${kg.toFixed(1)},${Math.round(cost)},${Math.round(cost*30)}\r\n`;
+  });
+  csv+=`\r\n합계,,,${totalKg.toFixed(1)},${Math.round(total)},${Math.round(total*30)}\r\n`;
+  csv+=`마리당 일일 비용,,,,,${count>0?Math.round(total/count):0}\r\n`;
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`한우사료배합_${date.replace(/\./g,'')}.csv`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function shareResult(){
+  const count=+document.getElementById('count').value||0;
+  const perHead=+document.getElementById('perHead').value||0;
+  const totalKg=count*perHead;
+  const stageMap={calf:'송아지',grow:'육성우',fat:'비육우',all:'전체합산'};
+  const date=new Date().toLocaleDateString('ko-KR');
+  let total=0, lines=`🐄 횡성 한우 사료배합 결과\n📅 ${date} | ${stageMap[currentStage]}\n${'─'.repeat(20)}\n두수: ${count}마리 / 급여: ${perHead}kg\n\n`;
+  feeds.forEach(f=>{
+    const kg=totalKg*f.ratio/100, cost=kg*f.price;
+    total+=cost;
+    lines+=`• ${f.name}(${f.ratio}%): ${kg.toFixed(1)}kg · ${fmt(cost)}원\n`;
+  });
+  lines+=`${'─'.repeat(20)}\n💰 일일 총비용: ${fmt(total)}원\n📦 월간 비용: ${fmt(total*30)}원\n🐄 마리당: ${count>0?fmt(total/count):0}원/일`;
+  if(navigator.share){
+    navigator.share({title:'횡성 한우 사료배합 결과', text:lines}).catch(()=>{});
+  } else if(navigator.clipboard){
+    navigator.clipboard.writeText(lines).then(()=>alert('복사되었습니다!\n카카오톡에 붙여넣기 하세요 📋'));
+  } else {
+    prompt('아래 내용을 복사하세요',lines);
+  }
+}
+
+// init
+calc();
+</script>
+</body>
+</html>
